@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trodion · 30fps</title>
+<meta name="description" content="3D Animation · AI Animation · Motion. Trodion / 30fps — animator based in Ukraine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --black: #050507;
+    --white: #f0ede6;
+    --accent: #c8ff00;
+    --muted: rgba(240,237,230,0.35);
+    --border: rgba(240,237,230,0.08);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--black);
+    color: var(--white);
+    font-family: 'Space Mono', monospace;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* CUSTOM CURSOR */
+  #cursor {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    transition: width 0.2s, height 0.2s, background 0.2s;
+    mix-blend-mode: normal;
+  }
+  #cursor.hover {
+    width: 8px; height: 8px;
+    background: #fff;
+  }
+  #cursor-ring {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    width: 36px; height: 36px;
+    border: 1.5px solid rgba(200,255,0,0.5);
+    border-radius: 50%;
+    transition: width 0.3s, height 0.3s, border-color 0.3s, border-radius 0.3s;
+    /* 3D tilt via perspective */
+    box-shadow: 0 0 8px rgba(200,255,0,0.15);
+  }
+  #cursor-ring::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: -8px;
+    transform: translateY(-50%);
+    width: 6px; height: 1px;
+    background: var(--accent);
+    opacity: 0.7;
+  }
+  #cursor-ring::after {
+    content: '';
+    position: absolute;
+    top: 50%; right: -8px;
+    transform: translateY(-50%);
+    width: 6px; height: 1px;
+    background: var(--accent);
+    opacity: 0.7;
+  }
+  #cursor-ring.hover {
+    width: 52px; height: 52px;
+    border-color: rgba(255,255,255,0.6);
+    border-radius: 6px;
+    box-shadow: 0 0 16px rgba(200,255,0,0.2);
+  }
+
+  /* LOGO CANVAS */
+  #logo-canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* PARTICLE CANVAS */
+  #canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* MAIN LAYOUT */
+  .site {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: 0;
+  }
+
+  /* HEADER NAV */
+  nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 32px 48px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: rgba(5,5,7,0.6);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .nav-logo {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 28px;
+    letter-spacing: 0.12em;
+    color: var(--white);
+    text-decoration: none;
+    line-height: 1;
+  }
+  .nav-logo span { color: var(--accent); }
+
+  .nav-tag {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* HERO */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 80px 48px 80px;
+    min-height: calc(100vh - 80px);
+    position: relative;
+  }
+
+  .hero-kicker {
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 28px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.2s forwards;
+  }
+
+  .hero-name {
+    font-family: 'Bebas Neue', cursive;
+    font-size: clamp(72px, 14vw, 180px);
+    line-height: 0.9;
+    letter-spacing: 0.03em;
+    color: var(--white);
+    opacity: 0;
+    animation: fadeUp 0.9s 0.35s forwards;
+    position: relative;
+  }
+  .hero-name .glitch-wrap { position: relative; display: inline-block; }
+
+  .hero-sub {
+    font-family: 'Bebas Neue', cursive;
+    font-size: clamp(48px, 8vw, 100px);
+    line-height: 0.95;
+    letter-spacing: 0.06em;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(240,237,230,0.3);
+    opacity: 0;
+    animation: fadeUp 0.9s 0.5s forwards;
+  }
+
+  .hero-desc {
+    margin-top: 48px;
+    max-width: 480px;
+    font-size: 13px;
+    line-height: 1.9;
+    color: var(--muted);
+    opacity: 0;
+    animation: fadeUp 0.9s 0.65s forwards;
+  }
+  .hero-desc strong {
+    color: var(--white);
+    font-weight: 700;
+  }
+
+  .hero-cta {
+    margin-top: 52px;
+    opacity: 0;
+    animation: fadeUp 0.9s 0.8s forwards;
+  }
+  .btn-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 32px;
+    background: var(--accent);
+    color: var(--black);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: none;
+    border: none;
+    cursor: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .btn-main:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(200,255,0,0.25); }
+  .btn-main svg { width: 14px; height: 14px; }
+
+  /* SKILLS STRIP */
+  .skills-strip {
+    padding: 40px 48px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow: hidden;
+  }
+  .skills-scroll {
+    display: flex;
+    gap: 64px;
+    animation: marquee 18s linear infinite;
+    white-space: nowrap;
+  }
+  .skill-item {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .skill-item .dot { color: var(--accent); margin-right: 8px; }
+
+  /* ABOUT SECTION */
+  .about {
+    padding: 100px 48px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: start;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-label::before {
+    content: '';
+    display: block;
+    width: 24px;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  .about-heading {
+    font-family: 'Bebas Neue', cursive;
+    font-size: clamp(36px, 4vw, 56px);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    color: var(--white);
+  }
+
+  .about-right p {
+    font-size: 13px;
+    line-height: 2;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+  .about-right p strong { color: var(--white); font-weight: 700; }
+
+  .skills-grid {
+    margin-top: 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .skill-tag {
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .skill-tag:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* CONNECT SECTION */
+  .connect {
+    padding: 100px 48px;
+  }
+  .connect-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 64px;
+  }
+  .connect-heading {
+    font-family: 'Montserrat', sans-serif;
+    font-size: clamp(48px, 7vw, 96px);
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+  }
+  .connect-heading em {
+    font-style: normal;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(240,237,230,0.3);
+  }
+
+  .social-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    flex: 1;
+    color: var(--white);
+    transition: color 0.2s;
+  }
+  .link-card:hover .social-icon-wrap { color: var(--accent); }
+
+  .connect {
+    border-top: 1px solid var(--border);
+  }
+
+  .links-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .link-card + .link-card {
+    border-left: 1px solid var(--border);
+  }
+  .link-card {
+    background: var(--black);
+    padding: 36px 16px;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-height: 120px;
+    transition: background 0.2s;
+    position: relative;
+    overflow: hidden;
+    cursor: none;
+  }
+  .link-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 0; height: 2px;
+    background: var(--accent);
+    transition: width 0.3s ease;
+  }
+  .link-card:hover { background: rgba(240,237,230,0.03); }
+  .link-card:hover::after { width: 100%; }
+
+  .link-icon {
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border);
+  }
+  .link-icon svg { width: 18px; height: 18px; stroke: var(--white); fill: none; stroke-width: 1.5; }
+
+  .link-platform {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .link-handle {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--white);
+    letter-spacing: -0.01em;
+  }
+  .link-arrow { display: none; }
+
+  /* FOOTER */
+  footer {
+    padding: 32px 48px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  footer p {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+  }
+  .footer-logo {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 20px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .footer-logo span { color: var(--accent); }
+
+  /* GLITCH */
+  @keyframes glitch1 {
+    0%, 90%, 100% { clip-path: none; transform: none; opacity: 1; }
+    91% { clip-path: polygon(0 20%, 100% 20%, 100% 35%, 0 35%); transform: translateX(-4px); color: #ff003c; opacity: 0.8; }
+    93% { clip-path: polygon(0 60%, 100% 60%, 100% 75%, 0 75%); transform: translateX(4px); color: #00ffff; opacity: 0.8; }
+    95% { clip-path: none; transform: none; opacity: 1; }
+  }
+  @keyframes glitch2 {
+    0%, 85%, 100% { clip-path: none; transform: none; opacity: 0; }
+    86% { clip-path: polygon(0 10%, 100% 10%, 100% 40%, 0 40%); transform: translateX(6px); opacity: 0.6; color: #ff003c; }
+    88% { clip-path: polygon(0 55%, 100% 55%, 100% 80%, 0 80%); transform: translateX(-6px); opacity: 0.6; color: #00ffff; }
+    90% { opacity: 0; }
+  }
+
+  .glitch-wrap { position: relative; }
+  .glitch-wrap::before,
+  .glitch-wrap::after {
+    content: attr(data-text);
+    position: absolute; top: 0; left: 0;
+    font-family: inherit; font-size: inherit; line-height: inherit;
+    letter-spacing: inherit; color: var(--white);
+    pointer-events: none;
+  }
+  .glitch-wrap::before { animation: glitch1 6s infinite; }
+  .glitch-wrap::after { animation: glitch2 6s infinite; }
+
+  /* MARQUEE */
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* FADE UP */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* SCANLINE OVERLAY */
+  .scanlines {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.4;
+  }
+
+  /* WORKS 3D COVERFLOW */
+  .works { padding: 100px 0 60px; border-top: 1px solid var(--border); }
+  .works-header { display: flex; justify-content: space-between; align-items: center; padding: 0 48px 48px; }
+  .carousel-nav { display: flex; gap: 8px; }
+  .nav-btn {
+    width: 44px; height: 44px; background: transparent;
+    border: 1px solid var(--border); color: var(--white); font-size: 18px; cursor: none;
+    transition: border-color 0.2s, color 0.2s; display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+  }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .coverflow-wrap {
+    width: 100%; overflow: hidden;
+    perspective: 1400px; perspective-origin: 50% 50%;
+    padding: 30px 0 50px;
+  }
+  .coverflow {
+    display: flex; align-items: center; justify-content: center;
+    position: relative; height: 48vw; min-height: 320px; max-height: 580px;
+  }
+  .cf-slide {
+    position: absolute;
+    width: 62vw; max-width: 760px;
+    aspect-ratio: 4/3; overflow: hidden; border-radius: 28px;
+    transition: transform 0.65s cubic-bezier(0.25,0.46,0.45,0.94),
+                opacity 0.65s ease, filter 0.65s ease;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .cf-slide img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; pointer-events: none; background: #0a0a0c; }
+  .cf-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(240,237,230,0.2); transition: background 0.2s, transform 0.2s; cursor: pointer; }
+  .cf-dot.active { background: var(--accent); transform: scale(1.5); }
+  .cf-dots { display: flex; justify-content: center; gap: 8px; margin-top: 32px; }
+  @media (max-width: 768px) {
+    .cf-slide { width: 90vw; max-width: 90vw; border-radius: 16px; }
+    .coverflow { height: 70vw; min-height: 260px; }
+    .coverflow-wrap { padding: 16px 0 36px; }
+    .works-header { padding: 0 24px 32px; }
+  }
+
+
+  @media (max-width: 768px) {
+    nav { padding: 20px 24px; }
+    .hero { padding: 60px 24px; min-height: auto; padding-top: 80px; }
+    .skills-strip { padding: 32px 24px; }
+    .about { grid-template-columns: 1fr; gap: 40px; padding: 64px 24px; }
+    .connect { padding: 0; }
+    .links-grid { grid-template-columns: repeat(4, 1fr); }
+    .link-card { padding: 28px 12px; min-height: 100px; }
+    footer { padding: 24px; flex-direction: column; gap: 12px; text-align: center; }
+  }
+  @media (max-width: 480px) {
+    .link-card { padding: 24px 8px; }
+    .social-icon-wrap svg { width: 28px; height: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<canvas id="canvas"></canvas>
+<canvas id="logo-canvas"></canvas>
+<div class="scanlines"></div>
+
+<div class="site">
+  <nav>
+    <a href="#" class="nav-logo">T<span>R</span>ODION</a>
+    <span class="nav-tag">30fps · Motion Designer</span>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <p class="hero-kicker">// Animator · 3D · AI · Motion</p>
+
+    <h1 class="hero-name">
+      <span class="glitch-wrap" data-text="TRODION">TRODION</span>
+    </h1>
+    <div class="hero-sub">30FPS</div>
+
+    <p class="hero-desc">
+      Я роблю <strong>3D-анімації, AI-анімації</strong> і все, що рухається.<br>
+      Від концепту до фінального рендеру — з пристрастю до кожного кадру.
+    </p>
+
+    <div class="hero-cta">
+      <a href="https://t.me/TRodion" target="_blank" class="btn-main">
+        Написати мені
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <!-- SKILLS MARQUEE -->
+  <div class="skills-strip">
+    <div class="skills-scroll">
+      <span class="skill-item"><span class="dot">▸</span>3D Animation</span>
+      <span class="skill-item"><span class="dot">▸</span>AI Animation</span>
+      <span class="skill-item"><span class="dot">▸</span>Motion Design</span>
+      <span class="skill-item"><span class="dot">▸</span>Cinema 4D</span>
+      <span class="skill-item"><span class="dot">▸</span>Blender</span>
+      <span class="skill-item"><span class="dot">▸</span>After Effects</span>
+      <span class="skill-item"><span class="dot">▸</span>Generative AI</span>
+      <span class="skill-item"><span class="dot">▸</span>Visual FX</span>
+      <!-- duplicate for seamless loop -->
+      <span class="skill-item"><span class="dot">▸</span>3D Animation</span>
+      <span class="skill-item"><span class="dot">▸</span>AI Animation</span>
+      <span class="skill-item"><span class="dot">▸</span>Motion Design</span>
+      <span class="skill-item"><span class="dot">▸</span>Cinema 4D</span>
+      <span class="skill-item"><span class="dot">▸</span>Blender</span>
+      <span class="skill-item"><span class="dot">▸</span>After Effects</span>
+      <span class="skill-item"><span class="dot">▸</span>Generative AI</span>
+      <span class="skill-item"><span class="dot">▸</span>Visual FX</span>
+    </div>
+  </div>
+
+
+
+  <!-- WORKS CAROUSEL -->
+  <section class="works">
+    <div class="works-header">
+      <div class="section-label">Selected Works</div>
+      <div class="carousel-nav">
+        <button class="nav-btn" id="prev" aria-label="Previous">←</button>
+        <button class="nav-btn" id="next" aria-label="Next">→</button>
+      </div>
+    </div>
+    <div class="coverflow-wrap">
+      <div class="coverflow" id="coverflow">
+        <div class="cf-slide"><img src="w1.png" alt="Work 1" loading="lazy"></div>
+        <div class="cf-slide"><img src="w2.png" alt="Work 2" loading="lazy"></div>
+        <div class="cf-slide"><img src="w3.png" alt="Work 3" loading="lazy"></div>
+        <div class="cf-slide"><img src="w4.png" alt="Work 4" loading="lazy"></div>
+        <div class="cf-slide"><img src="w5.png" alt="Work 5" loading="lazy"></div>
+        <div class="cf-slide"><img src="w6.png" alt="Work 6" loading="lazy"></div>
+        <div class="cf-slide"><img src="w7.png" alt="Work 7" loading="lazy"></div>
+        <div class="cf-slide"><img src="w8.jpg" alt="Work 8" loading="lazy"></div>
+        <div class="cf-slide"><img src="w9.png" alt="Work 9" loading="lazy"></div>
+        <div class="cf-slide"><img src="w10.png" alt="Work 10" loading="lazy"></div>
+        <div class="cf-slide"><img src="w11.png" alt="Work 11" loading="lazy"></div>
+        <div class="cf-slide"><img src="w12.png" alt="Work 12" loading="lazy"></div>
+        <div class="cf-slide"><img src="w13.png" alt="Work 13" loading="lazy"></div>
+        <div class="cf-slide"><img src="w14.png" alt="Work 14" loading="lazy"></div>
+      </div>
+    </div>
+    <div class="cf-dots" id="cfdots"></div>
+  </section>
+
+  <!-- CONNECT -->
+  <section class="connect">
+    <div class="links-grid">
+
+      <!-- Instagram -->
+      <a href="https://www.instagram.com/trodion_/" target="_blank" class="link-card">
+        <div class="social-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+            <rect x="2" y="2" width="20" height="20" rx="6" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="link-arrow">→</div>
+      </a>
+
+      <!-- Telegram Channel -->
+      <a href="https://t.me/FPS_3O" target="_blank" class="link-card">
+        <div class="social-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+            <path d="M22 3L2 10.5l7.5 1.5m12.5-9L17 21l-7.5-9m3 9v0l2.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="link-arrow">→</div>
+      </a>
+
+      <!-- Threads -->
+      <a href="https://www.threads.com/@trodion_" target="_blank" class="link-card">
+        <div class="social-icon-wrap">
+          <svg viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+            <path d="M141.537 88.988a66.667 66.667 0 0 0-2.518-1.143c-1.482-27.307-16.403-42.94-41.457-43.1h-.34c-14.986 0-27.449 6.396-35.12 18.036l13.779 9.452c5.73-8.695 14.724-10.548 21.348-10.548h.23c8.248.054 14.474 2.452 18.502 7.13 2.932 3.405 4.893 8.111 5.864 14.05-7.314-1.243-15.224-1.626-23.68-1.14-23.82 1.371-39.134 15.264-38.105 34.568.522 9.792 5.4 18.216 13.735 23.719 7.047 4.652 16.124 6.927 25.557 6.412 12.458-.683 22.231-5.436 29.049-14.127 5.178-6.6 8.453-15.153 9.899-25.93 5.937 3.583 10.337 8.298 12.767 13.966 4.132 9.635 4.373 25.468-8.546 38.376-11.319 11.308-24.925 16.2-45.488 16.351-22.739-.168-39.967-7.488-51.209-21.756C35.44 138.987 29.8 120.16 29.6 96c.2-24.16 5.84-42.987 16.762-55.972C57.605 25.756 74.833 18.436 97.572 18.268c22.926.169 40.52 7.52 52.287 21.851 5.765 7.014 10.098 15.88 12.902 26.204l16.182-4.325c-3.476-12.809-9.015-23.895-16.579-33.088C147.933 12.573 126.369 2.289 97.709 2.069h-.343C69.066 2.289 47.779 12.605 34.176 30.682 22.01 46.957 15.732 69.576 15.5 96v.36c.232 26.424 6.51 49.043 18.676 65.318 13.603 18.077 34.89 28.393 61.731 28.614h.342c23.882-.189 40.659-6.406 54.548-20.282 18.009-17.99 17.51-40.526 11.564-54.362-4.281-9.978-12.477-18.123-20.824-22.66Zm-36.32 35.068c-10.437.568-21.256-4.096-21.797-14.171-.388-7.257 5.169-15.363 21.956-16.335 1.928-.11 3.825-.164 5.694-.164 6.477 0 12.537.623 17.996 1.824-2.048 25.514-13.907 28.238-23.85 28.846Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="link-arrow">→</div>
+      </a>
+
+      <!-- Email -->
+      <a href="mailto:30ffps@gmail.com" class="link-card">
+        <div class="social-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+            <rect x="2" y="4" width="20" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M2 7l10 7 10-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="link-arrow">→</div>
+      </a>
+
+    </div>
+  </section>
+
+  <footer>
+    <p>© 2026 Trodion · 30fps — All rights reserved</p>
+    <div class="footer-logo">T<span>R</span>ODION</div>
+  </footer>
+</div>
+
+<script>
+// FLOATING 3D LOGOS — no overlap, stylish chaos
+const logoCanvas = document.getElementById('logo-canvas');
+const lctx = logoCanvas.getContext('2d');
+let lW, lH;
+
+function resizeLogo() {
+  lW = logoCanvas.width = window.innerWidth;
+  lH = logoCanvas.height = window.innerHeight;
+}
+resizeLogo();
+window.addEventListener('resize', () => { resizeLogo(); assignZones(); });
+
+const logoImg = new Image();
+logoImg.src = 'logo.png';
+
+const LOGO_COUNT = 10;
+const logos = [];
+
+// divide screen into grid zones so logos don't overlap
+function assignZones() {
+  const cols = Math.ceil(Math.sqrt(LOGO_COUNT * (lW / lH)));
+  const rows = Math.ceil(LOGO_COUNT / cols);
+  const cellW = lW / cols;
+  const cellH = lH / rows;
+  logos.forEach((l, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    l.zoneX = col * cellW;
+    l.zoneY = row * cellH;
+    l.zoneW = cellW;
+    l.zoneH = cellH;
+  });
+}
+
+class FloatingLogo {
+  constructor(idx) {
+    this.idx = idx;
+    this.zoneX = 0; this.zoneY = 0;
+    this.zoneW = 200; this.zoneH = 200;
+    this.init();
+  }
+  init() {
+    // random position within zone with padding
+    const pad = 40;
+    this.x = this.zoneX + pad + Math.random() * (this.zoneW - pad * 2);
+    this.y = this.zoneY + pad + Math.random() * (this.zoneH - pad * 2);
+    this.size = Math.random() * 40 + 45; // 45–85px (менші)
+    this.opacity = Math.random() * 0.05 + 0.03; // 0.03–0.08 (прозоріші)
+    // швидше
+    this.driftX = (Math.random() - 0.5) * 1.2;
+    this.driftY = (Math.random() - 0.5) * 0.8;
+    this.rotZ = (Math.random() - 0.5) * 0.3;
+    this.rotSpeedZ = (Math.random() - 0.5) * 0.003;
+    this.phase = Math.random() * Math.PI * 2;
+    this.phaseSpeed = Math.random() * 0.012 + 0.006;
+    this.fadePhase = Math.random() * Math.PI * 2;
+    this.fadeSpeed = Math.random() * 0.005 + 0.002;
+    this.blur = (Math.random() * 1.5 + 0.5).toFixed(1); // 0.5–2px
+  }
+  update() {
+    this.x += this.driftX;
+    this.y += this.driftY;
+    this.rotZ += this.rotSpeedZ;
+    this.phase += this.phaseSpeed;
+    this.fadePhase += this.fadeSpeed;
+
+    // bounce within zone
+    const pad = this.size * 0.5;
+    if (this.x < this.zoneX + pad || this.x > this.zoneX + this.zoneW - pad) this.driftX *= -1;
+    if (this.y < this.zoneY + pad || this.y > this.zoneY + this.zoneH - pad) this.driftY *= -1;
+  }
+  draw() {
+    if (!logoImg.complete) return;
+    const scaleX = 0.4 + (Math.sin(this.phase) * 0.5 + 0.5) * 0.6;
+    const alpha = this.opacity * (0.5 + (Math.sin(this.fadePhase) * 0.5 + 0.5) * 0.5);
+    const w = this.size, h = this.size * 0.38;
+
+    lctx.save();
+    lctx.filter = `blur(${this.blur}px)`;
+    lctx.translate(this.x, this.y);
+    lctx.rotate(this.rotZ);
+    lctx.scale(scaleX, 1);
+    lctx.globalAlpha = alpha;
+    lctx.drawImage(logoImg, -w / 2, -h / 2, w, h);
+    lctx.restore();
+  }
+}
+
+logoImg.onload = () => {
+  for (let i = 0; i < LOGO_COUNT; i++) logos.push(new FloatingLogo(i));
+  assignZones();
+  logos.forEach(l => l.init());
+};
+
+function animateLogo() {
+  lctx.clearRect(0, 0, lW, lH);
+  logos.forEach(l => { l.update(); l.draw(); });
+  requestAnimationFrame(animateLogo);
+}
+animateLogo();
+
+// CUSTOM CURSOR
+const cursor = document.getElementById('cursor');
+let cursorX = -100, cursorY = -100;
+let trailX = -100, trailY = -100;
+
+document.addEventListener('mousemove', e => {
+  cursorX = e.clientX;
+  cursorY = e.clientY;
+  cursor.style.left = cursorX + 'px';
+  cursor.style.top = cursorY + 'px';
+});
+
+// animated trail ring
+function animateCursor() {
+  trailX += (cursorX - trailX) * 0.12;
+  trailY += (cursorY - trailY) * 0.12;
+  const ring = document.getElementById('cursor-ring');
+  if (ring) {
+    ring.style.left = trailX + 'px';
+    ring.style.top = trailY + 'px';
+  }
+  requestAnimationFrame(animateCursor);
+}
+animateCursor();
+
+document.querySelectorAll('a, button, .link-card, .btn-main, .cf-slide, .nav-btn').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursor.classList.add('hover');
+    document.getElementById('cursor-ring')?.classList.add('hover');
+  });
+  el.addEventListener('mouseleave', () => {
+    cursor.classList.remove('hover');
+    document.getElementById('cursor-ring')?.classList.remove('hover');
+  });
+});
+
+// PARTICLE SYSTEM
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [], mouse = { x: -999, y: -999 };
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+document.addEventListener('mousemove', e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+});
+
+class Particle {
+  constructor() { this.reset(true); }
+  reset(init) {
+    this.x = Math.random() * W;
+    this.y = init ? Math.random() * H : H + 10;
+    this.size = Math.random() * 1.4 + 0.3;
+    this.speedY = -(Math.random() * 0.4 + 0.15);
+    this.speedX = (Math.random() - 0.5) * 0.2;
+    this.opacity = Math.random() * 0.5 + 0.1;
+    this.life = 1;
+    this.decay = Math.random() * 0.002 + 0.0005;
+    this.isAccent = Math.random() < 0.06;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    this.life -= this.decay;
+
+    const dx = this.x - mouse.x, dy = this.y - mouse.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 120) {
+      const force = (120 - dist) / 120 * 0.3;
+      this.speedX += (dx / dist) * force;
+      this.speedY += (dy / dist) * force;
+    }
+    this.speedX *= 0.98;
+    this.speedY = Math.min(this.speedY * 0.98, -0.1);
+
+    if (this.life <= 0 || this.y < -10) this.reset(false);
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    if (this.isAccent) {
+      ctx.fillStyle = `rgba(200,255,0,${this.opacity * this.life})`;
+    } else {
+      ctx.fillStyle = `rgba(200,190,170,${this.opacity * this.life * 0.6})`;
+    }
+    ctx.fill();
+  }
+}
+
+for (let i = 0; i < 200; i++) particles.push(new Particle());
+
+let glitchTimer = 0;
+let glitching = false;
+let glitchIntensity = 0;
+
+function drawGlitch() {
+  if (!glitching) return;
+  const slices = Math.floor(glitchIntensity * 8) + 2;
+  for (let i = 0; i < slices; i++) {
+    const y = Math.random() * H;
+    const h = Math.random() * 4 + 1;
+    const offset = (Math.random() - 0.5) * glitchIntensity * 30;
+    ctx.save();
+    ctx.globalAlpha = Math.random() * 0.08 * glitchIntensity;
+    try {
+      const img = ctx.getImageData(0, y, W, h);
+      ctx.putImageData(img, offset, y);
+    } catch(e) {}
+    ctx.restore();
+  }
+
+  if (Math.random() < 0.3) {
+    ctx.fillStyle = `rgba(255,0,60,${Math.random() * 0.03 * glitchIntensity})`;
+    ctx.fillRect(0, Math.random() * H, W, Math.random() * 3 + 1);
+  }
+  if (Math.random() < 0.3) {
+    ctx.fillStyle = `rgba(0,220,255,${Math.random() * 0.03 * glitchIntensity})`;
+    ctx.fillRect(0, Math.random() * H, W, Math.random() * 3 + 1);
+  }
+}
+
+function scheduleGlitch() {
+  const delay = Math.random() * 5000 + 3000;
+  setTimeout(() => {
+    glitching = true;
+    glitchIntensity = Math.random() * 0.8 + 0.3;
+    const dur = Math.random() * 300 + 80;
+    setTimeout(() => {
+      glitching = false;
+      scheduleGlitch();
+    }, dur);
+  }, delay);
+}
+scheduleGlitch();
+
+function animate() {
+  ctx.clearRect(0, 0, W, H);
+
+  particles.forEach(p => { p.update(); p.draw(); });
+
+  // connection lines
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 80) {
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(200,255,0,${(1 - dist / 80) * 0.06})`;
+        ctx.lineWidth = 0.5;
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  drawGlitch();
+  requestAnimationFrame(animate);
+}
+animate();
+
+// 3D COVERFLOW
+const cfSlides = document.querySelectorAll('.cf-slide');
+const dotsWrap = document.getElementById('cfdots');
+const cfTotal = cfSlides.length;
+let cfCurrent = 0;
+
+// build dots
+cfSlides.forEach((_, i) => {
+  const d = document.createElement('div');
+  d.className = 'cf-dot' + (i === 0 ? ' active' : '');
+  d.addEventListener('click', () => goTo(i));
+  dotsWrap.appendChild(d);
+});
+
+function goTo(idx) {
+  cfCurrent = (idx + cfTotal) % cfTotal;
+  renderCoverflow();
+}
+
+function renderCoverflow() {
+  const isMobile = window.innerWidth <= 768;
+  const slideW = cfSlides[0].offsetWidth;
+  const gap = isMobile ? slideW * 0.06 : slideW * 0.08;
+  const rotateY = isMobile ? 40 : 50;
+  const scaleOff = isMobile ? 0.78 : 0.72;
+
+  cfSlides.forEach((slide, i) => {
+    const offset = i - cfCurrent;
+    const absOff = Math.abs(offset);
+
+    let tx, ry, scale, opacity, zIndex, brightness;
+
+    if (offset === 0) {
+      // center — active
+      tx = 0;
+      ry = 0;
+      scale = 1;
+      opacity = 1;
+      zIndex = 10;
+      brightness = 1;
+    } else {
+      const dir = offset > 0 ? 1 : -1;
+      const dist = Math.min(absOff, 3);
+      tx = dir * (slideW * 0.55 + gap * absOff) * Math.pow(0.85, absOff - 1);
+      ry = dir * rotateY * Math.min(absOff, 1.5);
+      scale = Math.pow(scaleOff, dist * 0.6);
+      opacity = Math.max(0, 1 - absOff * 0.35);
+      zIndex = 10 - absOff;
+      brightness = Math.max(0.25, 1 - absOff * 0.3);
+    }
+
+    slide.style.transform = `translateX(${tx}px) rotateY(${ry}deg) scale(${scale})`;
+    slide.style.opacity = opacity;
+    slide.style.zIndex = zIndex;
+    slide.style.filter = `brightness(${brightness})`;
+    slide.classList.toggle('active', offset === 0);
+  });
+
+  // dots
+  document.querySelectorAll('.cf-dot').forEach((d, i) => {
+    d.classList.toggle('active', i === cfCurrent);
+  });
+}
+
+document.getElementById('next').addEventListener('click', () => goTo(cfCurrent + 1));
+document.getElementById('prev').addEventListener('click', () => goTo(cfCurrent - 1));
+
+// touch swipe
+let cfTouchX = 0;
+document.querySelector('.coverflow-wrap').addEventListener('touchstart', e => { cfTouchX = e.touches[0].clientX; }, {passive:true});
+document.querySelector('.coverflow-wrap').addEventListener('touchend', e => {
+  const diff = cfTouchX - e.changedTouches[0].clientX;
+  if (Math.abs(diff) > 40) goTo(cfCurrent + (diff > 0 ? 1 : -1));
+});
+
+// click on side slides
+cfSlides.forEach((slide, i) => {
+  slide.addEventListener('click', () => { if (i !== cfCurrent) goTo(i); });
+});
+
+window.addEventListener('resize', renderCoverflow);
+renderCoverflow();
+
+// AUTO-PLAY every 2 seconds
+let autoPlay = setInterval(() => goTo(cfCurrent + 1), 2000);
+
+// pause on hover/touch, resume after
+document.querySelector('.coverflow-wrap').addEventListener('mouseenter', () => clearInterval(autoPlay));
+document.querySelector('.coverflow-wrap').addEventListener('mouseleave', () => {
+  clearInterval(autoPlay);
+  autoPlay = setInterval(() => goTo(cfCurrent + 1), 2000);
+});
+document.querySelector('.coverflow-wrap').addEventListener('touchstart', () => clearInterval(autoPlay), {passive:true});
+document.querySelector('.coverflow-wrap').addEventListener('touchend', () => {
+  clearInterval(autoPlay);
+  autoPlay = setInterval(() => goTo(cfCurrent + 1), 2000);
+}, {passive:true});
+
+[...document.querySelectorAll('.nav-btn')].forEach(el => {
+  el.addEventListener('mouseenter', () => cursor.classList.add('hover'));
+  el.addEventListener('mouseleave', () => cursor.classList.remove('hover'));
+});
+</script>
+</body>
+</html>
